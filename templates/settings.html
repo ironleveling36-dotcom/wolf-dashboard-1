@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>WOLF Settings</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Tahoma,sans-serif;background:#0f172a;color:#e2e8f0}
+.navbar{background:#1e293b;padding:16px 24px;display:flex;gap:24px;align-items:center;border-bottom:1px solid #334155}
+.navbar h1{font-size:20px;color:#38bdf8}
+.navbar a{color:#94a3b8;text-decoration:none;padding:6px 12px;border-radius:6px}
+.navbar a.active{color:#e2e8f0;background:#334155}
+.container{max-width:980px;margin:24px auto;padding:0 24px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:20px}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.card h3{color:#38bdf8;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+label{display:block;color:#94a3b8;font-size:12px;margin-bottom:5px}
+input,select,textarea{width:100%;padding:9px 12px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:8px;font-size:14px;font-family:inherit}
+.check{display:flex;gap:8px;align-items:center;padding-top:20px}
+.check input{width:18px;height:18px}
+.btn{padding:9px 16px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-weight:700;cursor:pointer;font-size:13px}
+.btn-red{background:#ef4444;color:#fff}.btn-green{background:#22c55e}.btn-purple{background:#a855f7;color:#fff}.btn-amber{background:#f59e0b}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+#result{margin-top:12px;font-size:14px;display:none;padding:14px;background:#0f172a;border:1px solid #334155;border-radius:8px}
+.codes{margin-top:14px}
+.code-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #334155;font-size:13px}
+.code-row button{background:#38bdf8;color:#0f172a;border:none;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+@media(max-width:760px){
+  .navbar{padding:12px 14px;flex-wrap:wrap;gap:4px}
+  .navbar h1,.brand{width:100%;margin-bottom:4px}
+  .navbar a{padding:7px 9px;font-size:11px}
+  .container,.wrap{padding:18px 14px;margin:12px auto}
+  .box{height:70vh;font-size:11px;padding:10px}
+  .grid,.grid2,.stats{grid-template-columns:1fr!important}
+  .controls{grid-template-columns:1fr 1fr!important}
+  table{font-size:11px;display:block;overflow-x:auto}
+  th,td{padding:7px 6px}
+  .hit{padding:14px}
+  .actions,.btn-group{gap:6px}
+  .btn{padding:8px 10px;font-size:11px}
+  input,textarea{width:100%!important;font-size:14px}
+  .head,.page-head{flex-direction:column;align-items:flex-start;gap:10px}
+}</style>
+</head>
+<body>
+<nav class="navbar"><h1>🎯 WOLF Dashboard</h1>
+<a href="/">Dashboard</a><a href="/logs">Logs</a><a href="/hits">Hits</a>
+<a href="/manual">Manual</a>
+  <a href="/firebases">Firebase</a><a href="/settings" class="active">Settings</a></nav>
+<div class="container">
+<div class="actions">
+  <button class="btn" onclick="saveAll()">💾 Save All</button>
+  <button class="btn btn-green" onclick="testProxy()">🔌 Test Proxy</button>
+  <button class="btn btn-green" onclick="testProxyHealth()">🩺 Health Check</button>
+  <button class="btn btn-amber" onclick="addProxyQuick()">➕ Add Proxy</button>
+  <button class="btn btn-amber" onclick="probeProxy()">🔎 Probe rotation (5 calls)</button>
+  <button class="btn btn-amber" onclick="resetStats()">♻️ Reset today's stats</button>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>⚙️ Proxy (Swiggy/WOLF API only)</h3><button class="btn btn-red btn-sm" onclick="resetSection('proxy')">Reset</button></div>
+  <div class="grid">
+    <div><label>HTTP Proxy</label><input type="text" data-setting="proxy" value="{{ settings.proxy or '' }}" placeholder="http://user:pass@host:port"></div>
+    <div class="check"><input type="checkbox" data-setting="ssl_verify" data-type="bool" id="ssl" {% if settings.ssl_verify %}checked{% endif %}><label for="ssl">Verify TLS (off for MITM proxies)</label></div>
+    <div class="check"><input type="checkbox" data-setting="proxy_rotate" data-type="bool" id="prot" {% if settings.proxy_rotate %}checked{% endif %}><label for="prot">Rotate proxy on every Swiggy call</label></div>
+    <div style="grid-column:1/-1"><label>Extra proxies — one per line, optional</label><textarea rows="3" data-setting="proxy_list" placeholder="http://user:pass@host:port&#10;http://user2:pass2@host2:port2">{% if settings.proxy_list is string %}{{ settings.proxy_list or '' }}{% else %}{{ (settings.proxy_list or [])|join('\n') }}{% endif %}</textarea></div>
+    <div style="grid-column:1/-1"><label>Extra Swiggy URL params (optional, provider-specific)</label><input type="text" data-setting="swiggy_query_suffix" value="{{ settings.swiggy_query_suffix or '' }}" placeholder="session={random}"></div>
+  </div>
+  <small style="color:#64748b">If your endpoint already rotates per connection, leave one proxy and use <b>Probe rotation</b> to see the exit IP per call. Some gateways only rotate when you pass a session key — put it in Extra Swiggy URL params (<code>{random}</code> is replaced each call). Firebase, Telegram and stats stay direct. Save All before testing.</small>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>🔑 Referral</h3><button class="btn btn-red btn-sm" onclick="resetSection('referral')">Reset</button></div>
+  <div class="grid">
+    <div><label>Active referral code</label><input type="text" data-setting="referral_code" value="{{ settings.referral_code }}"></div>
+    <div><label>Campaign ID</label><input type="text" data-setting="campaign_id" value="{{ settings.campaign_id }}"></div>
+    <div><label>Referrer name</label><input type="text" data-setting="referrer_name" value="{{ settings.referrer_name }}"></div>
+    <div><label>Account name (signup)</label><input type="text" data-setting="account_name" value="{{ settings.account_name }}"></div>
+  </div>
+  <div style="margin-top:16px;border-top:1px solid #334155;padding-top:14px">
+    <h4 style="color:#94a3b8;margin-bottom:8px;font-size:13px">Add a new referral code</h4>
+    <div class="grid">
+      <div><label>Code</label><input type="text" id="newcode" placeholder="ABCD1234"></div>
+      <div><label>Referrer name</label><input type="text" id="newname" placeholder="Barshan"></div>
+      <div><label>Campaign</label><input type="text" id="newcamp" placeholder="WOLFCampaign"></div>
+    </div>
+    <button class="btn btn-purple" style="margin-top:10px" onclick="addReferral()">➕ Add & activate</button>
+    <div class="codes" id="codes"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>🗄 Firebase</h3><button class="btn btn-red btn-sm" onclick="resetSection('firebase')">Reset</button></div>
+  <div class="grid">
+    <div><label>Auth secret</label><input type="text" data-setting="firebase_secret" value="{{ settings.firebase_secret }}"></div>
+    <div><label>Firebase timeout (s)</label><input type="number" data-setting="firebase_timeout" data-type="int" value="{{ settings.firebase_timeout }}"></div>
+    <div><label>Which devices to check</label>
+      <select data-setting="device_filter">
+        <option value="online" {% if settings.device_filter == 'online' %}selected{% endif %}>Online devices only</option>
+        <option value="both" {% if settings.device_filter == 'both' %}selected{% endif %}>Both online and offline</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>🌐 Runtime</h3><button class="btn btn-red btn-sm" onclick="resetSection('runtime')">Reset</button></div>
+  <div class="grid">
+    <div><label>OTP poll timeout (s)</label><input type="number" data-setting="otp_timeout" data-type="int" value="{{ settings.otp_timeout }}"></div>
+    <div><label>OTP poll interval (s)</label><input type="number" data-setting="otp_interval" data-type="int" value="{{ settings.otp_interval }}"></div>
+    <div><label>OTP send retries</label><input type="number" data-setting="otp_retry" data-type="int" value="{{ settings.otp_retry }}"></div>
+    <div><label>OTP send stagger delay (s)</label><input type="number" step="0.1" data-setting="otp_send_delay" data-type="float" value="{{ settings.otp_send_delay }}"></div>
+    <div><label>OTP cooldown after rate limit (s)</label><input type="number" data-setting="otp_cooldown" data-type="int" value="{{ settings.otp_cooldown }}"></div>
+    <div><label>API request timeout (s)</label><input type="number" data-setting="request_timeout" data-type="int" value="{{ settings.request_timeout }}"></div>
+    <div><label>Inbox SMS limit</label><input type="number" data-setting="sms_limit" data-type="int" value="{{ settings.sms_limit }}"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>📡 Number liveness (Zomato / Instamart)</h3><button class="btn btn-red btn-sm" onclick="resetSection('liveness')">Reset</button></div>
+  <div class="grid">
+    <div class="check"><input type="checkbox" data-setting="zomato_enabled" data-type="bool" id="zom_en" {% if settings.zomato_enabled %}checked{% endif %}><label for="zom_en">Use Zomato OTP to confirm number on device</label></div>
+    <div class="check"><input type="checkbox" data-setting="instamart_fallback" data-type="bool" id="im_fb" {% if settings.instamart_fallback %}checked{% endif %}><label for="im_fb">Instamart fallback when Zomato rejects</label></div>
+    <div><label>Zomato OTP timeout (s)</label><input type="number" data-setting="zomato_otp_timeout" data-type="int" value="{{ settings.zomato_otp_timeout }}"></div>
+    <div><label>Zomato poll interval (s)</label><input type="number" data-setting="zomato_poll_interval" data-type="int" value="{{ settings.zomato_poll_interval }}"></div>
+    <div><label>Instamart OTP timeout (s)</label><input type="number" data-setting="instamart_otp_timeout" data-type="int" value="{{ settings.instamart_otp_timeout }}"></div>
+    <div><label>Instamart poll interval (s)</label><input type="number" data-setting="instamart_poll_interval" data-type="int" value="{{ settings.instamart_poll_interval }}"></div>
+    <div><label>Min gap between OTP sends (s)</label><input type="number" step="0.1" data-setting="liveness_min_gap" data-type="float" value="{{ settings.liveness_min_gap }}"></div>
+    <div><label>Max concurrent senders (restart to apply)</label><input type="number" data-setting="liveness_concurrency" data-type="int" value="{{ settings.liveness_concurrency }}"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>🗑 Delete &amp; Alerts</h3><button class="btn btn-red btn-sm" onclick="resetSection('delete')">Reset</button></div>
+  <div class="grid">
+    <div class="check"><input type="checkbox" data-setting="delete_account_enabled" data-type="bool" id="del_en" {% if settings.delete_account_enabled %}checked{% endif %}><label for="del_en">Enable account deletion</label></div>
+    <div><label>Archive OTP timeout (s)</label><input type="number" data-setting="delete_otp_timeout" data-type="int" value="{{ settings.delete_otp_timeout }}"></div>
+    <div><label>Archive OTP poll interval (s)</label><input type="number" data-setting="delete_otp_interval" data-type="int" value="{{ settings.delete_otp_interval }}"></div>
+    <div><label>Auto-delete retry default (s)</label><input type="number" data-setting="delete_retry_default" data-type="int" value="{{ settings.delete_retry_default }}"></div>
+    <div><label>Online alert poll interval (s)</label><input type="number" data-setting="online_alert_interval" data-type="int" value="{{ settings.online_alert_interval }}"></div>
+    <div><label>Online alert default duration (s)</label><input type="number" data-setting="online_alert_default" data-type="int" value="{{ settings.online_alert_default }}"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>📱 Telegram (direct)</h3><button class="btn btn-red btn-sm" onclick="resetSection('telegram')">Reset</button></div>
+  <div class="grid">
+    <div><label>Bot token</label><input type="text" data-setting="tg_bot_token" value="{{ settings.tg_bot_token }}"></div>
+    <div><label>Chat ID</label><input type="text" data-setting="tg_chat_id" value="{{ settings.tg_chat_id }}"></div>
+  </div>
+</div>
+
+<div id="result"></div>
+</div>
+<script>
+const CODES = {{ settings.referral_codes|tojson }};
+const ACTIVE = {{ settings.referral_code|tojson }};
+function show(t,c){const e=document.getElementById('result');e.style.display='block';e.innerHTML=t;e.style.color=c;}
+function collect(){
+  const d={};
+  document.querySelectorAll('[data-setting]').forEach(el=>{
+    const k=el.dataset.setting,t=el.dataset.type;
+    if(t==='bool')d[k]=el.checked; else if(t==='int')d[k]=parseInt(el.value)||0; else if(t==='float')d[k]=parseFloat(el.value)||0; else d[k]=el.value;
+  });
+  return d;
+}
+function saveAll(){
+  fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())})
+   .then(r=>r.json()).then(()=>{show('✅ Settings saved','#4ade80');setTimeout(()=>location.reload(),600);});
+}
+function resetSection(s){
+  if(!confirm('Reset this section to defaults?'))return;
+  fetch('/api/settings/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({section:s})}).then(()=>location.reload());
+}
+function resetStats(){
+  if(!confirm("Reset today's counters?"))return;
+  fetch('/api/stats/reset',{method:'POST'}).then(()=>{show("✅ Counters reset",'#4ade80');});
+}
+function testProxy(){
+  show('⏳ Testing all saved proxies (Swiggy + exit IP)...','#94a3b8');
+  fetch('/api/test_proxy',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+   .then(r=>r.json()).then(d=>{
+     if(d.status!=='success'){show('❌ '+d.message,'#f87171');return;}
+     const lines=d.results.map(function(r){
+       const sw=r.http!==undefined?('HTTP '+r.http+' / '+r.bytes+'B'):('ERR '+(r.http_error||'?'));
+       const ip=r.exit_ip||('IP ERR '+(r.ip_error||'?'));
+       return '<b>'+r.proxy+'</b>: '+sw+', exit IP '+ip;
+     });
+     show('✅ '+d.count+' proxy(ies) tested<br>'+lines.join('<br>'),'#4ade80');
+   });
+}
+function probeProxy(){
+  show('⏳ Probing 5 calls - checking exit IP and Swiggy status...','#94a3b8');
+  fetch('/api/proxy/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"count":5}'})
+   .then(r=>r.json()).then(d=>{
+     if(d.status!=='success'){show('❌ '+d.message,'#f87171');return;}
+     const lines=d.results.map(function(r){
+       return '<b>#'+r.i+' '+r.proxy+'</b>: IP '+(r.exit_ip||('ERR '+(r.ip_error||'?')))+', Swiggy '+(r.swiggy_http||('ERR '+(r.swiggy_error||'?')));
+     });
+     show('✅ '+d.unique_ips+' unique IP(s) in '+d.calls+' calls<br>'+lines.join('<br>'),'#4ade80');
+   });
+}
+function addReferral(){
+  const code=document.getElementById('newcode').value.trim().toUpperCase();
+  if(!code){show('⚠️ Enter a code','#facc15');return;}
+  fetch('/api/referral/add',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({code:code,referrer_name:document.getElementById('newname').value.trim(),campaign_id:document.getElementById('newcamp').value.trim()})})
+   .then(r=>r.json()).then(d=>{if(d.status==='success')location.reload();else show('❌ '+d.message,'#f87171');});
+}
+function renderCodes(){
+  document.getElementById('codes').innerHTML=CODES.map(c=>'<div class="code-row"><span>'+c.code+' — '+c.referrer_name+' ('+c.campaign_id+')'+(c.code===ACTIVE?' ✅ ACTIVE':'')+'</span><button onclick="useCode(\''+c.code+'\')">Use</button></div>').join('');
+}
+function useCode(code){
+  fetch('/api/referral/use',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code})}).then(()=>location.reload());
+}
+renderCodes();
+
+async function testProxyHealth(){
+  show('⏳ Health-checking all proxies...','#94a3b8');
+  const r = await fetch('/api/proxies/test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  if(d.status!=='success'){ show('❌ '+(d.message||'fail'),'#f87171'); return; }
+  const lines = (d.results||[]).map(r => {
+    const st = r.ok ? '✅' : '❌';
+    return st+' <b>'+r.label+'</b> '+(r.latency_ms!=null?r.latency_ms+'ms ':'')+(r.exit_ip||'')+' '+(r.error||'');
+  });
+  show(lines.join('<br>') || 'No proxies','#4ade80');
+}
+async function addProxyQuick(){
+  const v = prompt('Paste proxy URL(s), one per line');
+  if(!v) return;
+  const r = await fetch('/api/proxies/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proxies:v})});
+  const d = await r.json();
+  show(d.status==='success' ? '✅ Added. Total '+d.count : '❌ '+(d.message||''), d.status==='success'?'#4ade80':'#f87171');
+}
+
+</script>
+</body>
+</html>
